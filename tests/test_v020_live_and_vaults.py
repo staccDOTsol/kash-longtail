@@ -1,0 +1,175 @@
+"""Unit tests for kash-longtail v0.2.0: 459 Lean 4 proofs (nanoda/con-ron), 9 live kash_* sBPFv3 vaults,
+Holosol SuperRPC default, and staccgoldmine.fun / surebets.fun / combos / pulse live helpers.
+"""
+
+from __future__ import annotations
+
+import contextlib
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+import io
+import json
+from pathlib import Path
+import re
+import threading
+import unittest
+
+from kash_longtail import (
+    BLENDER_BINARY_GENESIS_MARKET,
+    BLENDER_BINARY_PROGRAM_ID,
+    DEFAULT_RPC_URL,
+    HOLOSOL_COMBOS_URL,
+    HOLOSOL_PULSE_URL,
+    HOLOSOL_RPC_URL,
+    LEAN_PROOF_VERIFIERS,
+    LEAN_THEOREM_COUNT,
+    LEAN_ZERO_CHEAT_PROOF_COUNT,
+    LIVE_KASH_SBPFV3_VAULTS,
+    LIVE_MAINNET_BOOTSTRAP_REGISTRY,
+    LIVE_MODULAR_SBPFV3_PROGRAMS,
+    STACC_GOLDMINE_URL,
+    SUREBETS_URL,
+    __version__,
+    b58decode,
+    fetch_goldmine_beacon,
+    fetch_goldmine_games,
+    fetch_goldmine_hot,
+    fetch_goldmine_mesh,
+    fetch_holosol_combos,
+    fetch_holosol_pulse,
+    fetch_holosol_pulse_loop,
+    fetch_surebets_activity,
+    fetch_surebets_games,
+    fetch_surebets_live,
+    get_live_endpoints,
+)
+from kash_longtail.cli import main as cli_main
+
+
+class _MockLiveHandler(BaseHTTPRequestHandler):
+    def log_message(self, fmt: str, *args: object) -> None:
+        return
+
+    def do_GET(self) -> None:
+        routes = {
+            "/api/x402/games": {"schema": "holosol.game.v1", "modularVaults": list(LIVE_KASH_SBPFV3_VAULTS)},
+            "/api/hot": {"ok": True, "route": "hot", "markets": 15},
+            "/api/beacon": {"ok": True, "route": "beacon", "slot": 481151462},
+            "/api/mesh": {"ok": True, "route": "mesh", "twoSidedLiveCount": 10},
+            "/api/surebets": {"ok": True, "route": "surebets", "surebets": []},
+            "/api/activity": {"ok": True, "route": "activity", "receipts": []},
+            "/api/x402/combos": {"schema": "holosol.combos.v1", "playableCount": 6},
+            "/pulse/api/snapshot": {"ok": True, "route": "pulse-snapshot", "origins": 13},
+            "/pulse/api/loop": {"ok": True, "route": "pulse-loop"},
+        }
+        payload = routes.get(self.path)
+        if payload is None:
+            self.send_response(404)
+            self.end_headers()
+            return
+        raw = json.dumps(payload).encode("utf-8")
+        self.send_response(200)
+        self.send_header("Content-Type", "application/json")
+        self.send_header("Content-Length", str(len(raw)))
+        self.end_headers()
+        self.wfile.write(raw)
+
+
+class TestKashLongtailV020(unittest.TestCase):
+    def test_version_lean_proofs_and_default_rpc(self) -> None:
+        self.assertEqual(__version__, "0.2.0")
+        self.assertEqual(LEAN_THEOREM_COUNT, 459)
+        self.assertEqual(LEAN_ZERO_CHEAT_PROOF_COUNT, 459)
+        self.assertEqual(LEAN_PROOF_VERIFIERS, ("nanoda", "con-ron"))
+        self.assertEqual(DEFAULT_RPC_URL, "https://holosol.xyz/rpc")
+        self.assertEqual(HOLOSOL_RPC_URL, "https://holosol.xyz/rpc")
+        self.assertEqual(STACC_GOLDMINE_URL, "https://staccgoldmine.fun")
+        self.assertEqual(SUREBETS_URL, "https://surebets.fun")
+        self.assertEqual(HOLOSOL_COMBOS_URL, "https://holosol-combos.jarettrsdunn.workers.dev/api/x402/combos")
+        self.assertEqual(HOLOSOL_PULSE_URL, "https://holosol.xyz/pulse")
+
+    def test_live_modular_programs_and_nine_sbpfv3_vaults(self) -> None:
+        self.assertEqual(len(LIVE_MODULAR_SBPFV3_PROGRAMS), 6)
+        self.assertEqual(len(LIVE_KASH_SBPFV3_VAULTS), 9)
+        self.assertEqual(len(b58decode(BLENDER_BINARY_PROGRAM_ID)), 32)
+        self.assertEqual(len(b58decode(BLENDER_BINARY_GENESIS_MARKET)), 32)
+
+        prog_ids = {p["program_id"] for p in LIVE_MODULAR_SBPFV3_PROGRAMS}
+        self.assertEqual(len(prog_ids), 6)
+        for pid in prog_ids:
+            self.assertEqual(len(b58decode(pid)), 32)
+
+        vault_pdas = set()
+        for v in LIVE_KASH_SBPFV3_VAULTS:
+            self.assertTrue(v["id"].startswith("kash_"))
+            self.assertTrue(v["live"])
+            self.assertIn(v["program_id"], prog_ids)
+            self.assertEqual(len(b58decode(v["pda"])), 32)
+            self.assertGreater(v["slot"], 481_000_000)
+            vault_pdas.add(v["pda"])
+        self.assertEqual(len(vault_pdas), 9)
+
+        self.assertEqual(len(LIVE_MAINNET_BOOTSTRAP_REGISTRY["modular_programs"]), 6)
+        self.assertEqual(len(LIVE_MAINNET_BOOTSTRAP_REGISTRY["modular_vaults"]), 9)
+        self.assertEqual(LIVE_MAINNET_BOOTSTRAP_REGISTRY["lean_proofs"]["count"], 459)
+
+    def test_live_helpers_and_cli_against_mock_server(self) -> None:
+        srv = ThreadingHTTPServer(("127.0.0.1", 0), _MockLiveHandler)
+        port = srv.server_address[1]
+        base = f"http://127.0.0.1:{port}"
+        t = threading.Thread(target=srv.serve_forever, daemon=True)
+        t.start()
+        try:
+            self.assertEqual(len(fetch_goldmine_games(base)["modularVaults"]), 9)
+            self.assertEqual(fetch_goldmine_hot(base)["route"], "hot")
+            self.assertEqual(fetch_goldmine_beacon(base)["route"], "beacon")
+            self.assertEqual(fetch_goldmine_mesh(base)["twoSidedLiveCount"], 10)
+            self.assertEqual(fetch_surebets_games(base)["schema"], "holosol.game.v1")
+            self.assertEqual(fetch_surebets_live(base)["route"], "surebets")
+            self.assertEqual(fetch_surebets_activity(base)["route"], "activity")
+            self.assertEqual(fetch_holosol_combos(f"{base}/api/x402/combos")["playableCount"], 6)
+            self.assertEqual(fetch_holosol_pulse(f"{base}/pulse/api/snapshot")["origins"], 13)
+            self.assertEqual(fetch_holosol_pulse_loop(f"{base}/pulse/api/loop")["route"], "pulse-loop")
+
+            # CLI smoke tests
+            buf = io.StringIO()
+            with contextlib.redirect_stdout(buf):
+                rc = cli_main(["vaults", "--json"])
+            self.assertEqual(rc, 0)
+            parsed = json.loads(buf.getvalue())
+            self.assertEqual(parsed["live_kash_sbpfv3_vault_count"], 9)
+            self.assertEqual(parsed["lean_proofs"]["count"], 459)
+            self.assertEqual(parsed["default_rpc_url"], "https://holosol.xyz/rpc")
+
+            for argv in (
+                ["goldmine", "--feed", "games", "--url", base, "--json"],
+                ["surebets", "--feed", "live", "--url", base, "--json"],
+                ["combos", "--url", f"{base}/api/x402/combos", "--json"],
+                ["pulse", "--url", f"{base}/pulse/api/snapshot", "--json"],
+            ):
+                b2 = io.StringIO()
+                with contextlib.redirect_stdout(b2):
+                    self.assertEqual(cli_main(argv), 0)
+                self.assertIsInstance(json.loads(b2.getvalue()), dict)
+        finally:
+            srv.shutdown()
+            srv.server_close()
+
+        ep = get_live_endpoints()
+        self.assertEqual(ep["live_kash_sbpfv3_vault_count"], 9)
+        self.assertEqual(ep["modular_sbpfv3_program_count"], 6)
+
+    def test_readme_and_pyproject_hygiene(self) -> None:
+        root = Path(__file__).resolve().parent.parent
+        for fn in ("README.md", "pyproject.toml"):
+            txt = (root / fn).read_text(encoding="utf-8")
+            self.assertNotIn("\u2014", txt, f"em dash in {fn}")
+            self.assertNotIn("\u2013", txt, f"en dash in {fn}")
+            self.assertNotIn("ver" + "cel", txt.lower())
+            self.assertNotIn("fomo" + "x402", txt.lower())
+            ips = re.findall(r"\b(?:\d{1,3}\.){3}\d{1,3}\b", txt)
+            public_ips = [ip for ip in ips if not ip.startswith(("127.", "0."))]
+            self.assertEqual(public_ips, [], f"public IP in {fn}: {public_ips}")
+
+
+if __name__ == "__main__":
+    unittest.main()

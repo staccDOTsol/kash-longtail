@@ -1,0 +1,57 @@
+name: Publish kash-longtail to PyPI
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install build and test tooling
+        run: python -m pip install --upgrade pip build twine pytest
+      - name: Run unit test suite
+        run: PYTHONPATH=src pytest -v tests/test_v020_live_and_vaults.py tests/test_txv1.py tests/test_capabilities.py tests/test_longtail_engines.py tests/test_registry_mesh_watch.py
+      - name: Build sdist and wheel
+        run: python -m build --outdir dist
+      - name: Check distributions
+        run: twine check --strict dist/*
+      - name: Smoke test wheel in clean venv
+        run: |
+          python -m venv /tmp/smoke-venv
+          /tmp/smoke-venv/bin/pip install --no-deps dist/*.whl
+          /tmp/smoke-venv/bin/kash-longtail-py --help >/dev/null
+          /tmp/smoke-venv/bin/kash-longtail-py vaults --json >/dev/null
+          /tmp/smoke-venv/bin/kash-longtail-py registry --verify-pdas --json >/dev/null
+          /tmp/smoke-venv/bin/kash-longtail-py pack-v1 --preset basket-12 --tx-version v1 --json >/dev/null
+      - name: Upload build artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: pypi-dist
+          path: dist/
+
+  publish:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: pypi
+      url: https://pypi.org/p/kash-longtail
+    permissions:
+      id-token: write
+    steps:
+      - name: Download build artifacts
+        uses: actions/download-artifact@v4
+        with:
+          name: pypi-dist
+          path: dist/
+      - name: Publish to PyPI via OIDC Trusted Publisher
+        uses: pypa/gh-action-pypi-publish@release/v1

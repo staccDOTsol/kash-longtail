@@ -1,0 +1,69 @@
+[build-system]
+requires = ["hatchling>=1.25.0"]
+build-backend = "hatchling.build"
+
+[project]
+name = "kash-longtail"
+version = "0.2.0"
+description = "Zero-dependency, Lean 4 (459 zero-cheat proofs verified via nanoda/con-ron) 0-wei Python Kash Pythagorean L2 engine, 9 live kash_* sBPFv3 vaults, Holosol SuperRPC default, staccgoldmine.fun, surebets.fun, Holosol Combos, and Pulse live helpers."
+readme = "README.md"
+license = "MIT"
+license-files = ["LICENSE"]
+requires-python = ">=3.10"
+authors = [{ name = "stacc" }]
+keywords = [
+  "kash",
+  "solana",
+  "holosol",
+  "surebets",
+  "staccgoldmine",
+  "prediction-markets",
+  "pythagorean-amm",
+  "lean4",
+  "nanoda",
+  "sbpfv3",
+  "kset",
+  "defi",
+  "longtail",
+  "transaction-v1",
+  "simd-0385",
+  "x402",
+  "cli",
+]
+classifiers = [
+  "Development Status :: 4 - Beta",
+  "Intended Audience :: Developers",
+  "Intended Audience :: Financial and Insurance Industry",
+  "Programming Language :: Python :: 3",
+  "Programming Language :: Python :: 3.10",
+  "Programming Language :: Python :: 3.11",
+  "Programming Language :: Python :: 3.12",
+  "Programming Language :: Python :: 3.13",
+  "Programming Language :: Python :: 3.14",
+  "Topic :: Software Development :: Libraries :: Python Modules",
+]
+dependencies = []
+
+[project.urls]
+Homepage = "https://staccgoldmine.fun"
+Repository = "https://github.com/staccDOTsol/kash-longtail"
+SureBets = "https://surebets.fun"
+Combos = "https://holosol.xyz/combos"
+CombosAPI = "https://holosol-combos.jarettrsdunn.workers.dev/api/x402/combos"
+Pulse = "https://holosol.xyz/pulse"
+SuperRPC = "https://holosol.xyz/rpc"
+
+[project.scripts]
+kash-longtail-py = "kash_longtail.cli:main"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/kash_longtail"]
+
+[tool.hatch.build.targets.sdist]
+include = [
+  "/src/kash_longtail",
+  "/tests",
+  "/README.md",
+  "/LICENSE",
+  "/pyproject.toml",
+]
