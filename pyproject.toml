@@ -4,8 +4,8 @@ build-backend = "hatchling.build"
 
 [project]
 name = "kash-longtail"
-version = "0.2.0"
-description = "Zero-dependency, Lean 4 (459 zero-cheat proofs verified via nanoda/con-ron) 0-wei Python Kash Pythagorean L2 engine, 9 live kash_* sBPFv3 vaults, Holosol SuperRPC default, staccgoldmine.fun, surebets.fun, Holosol Combos, and Pulse live helpers."
+version = "0.2.1"
+description = "Zero-dependency, Lean 4 (459 zero-cheat proofs verified via nanoda/con-ron) 0-wei Python Kash Pythagorean L2 engine, 9 live kash_* sBPFv3 vaults, rpc.holosol.xyz default RPC with HOLOSOL_API_KEY and auto starter trial-key support, and live helpers."
 readme = "README.md"
 license = "MIT"
 license-files = ["LICENSE"]
@@ -51,7 +51,7 @@ SureBets = "https://surebets.fun"
 Combos = "https://holosol.xyz/combos"
 CombosAPI = "https://holosol-combos.jarettrsdunn.workers.dev/api/x402/combos"
 Pulse = "https://holosol.xyz/pulse"
-SuperRPC = "https://holosol.xyz/rpc"
+SuperRPC = "https://rpc.holosol.xyz"
 
 [project.scripts]
 kash-longtail-py = "kash_longtail.cli:main"

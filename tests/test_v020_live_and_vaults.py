@@ -76,12 +76,12 @@ class _MockLiveHandler(BaseHTTPRequestHandler):
 
 class TestKashLongtailV020(unittest.TestCase):
     def test_version_lean_proofs_and_default_rpc(self) -> None:
-        self.assertEqual(__version__, "0.2.0")
+        self.assertEqual(__version__, "0.2.1")
         self.assertEqual(LEAN_THEOREM_COUNT, 459)
         self.assertEqual(LEAN_ZERO_CHEAT_PROOF_COUNT, 459)
         self.assertEqual(LEAN_PROOF_VERIFIERS, ("nanoda", "con-ron"))
-        self.assertEqual(DEFAULT_RPC_URL, "https://holosol.xyz/rpc")
-        self.assertEqual(HOLOSOL_RPC_URL, "https://holosol.xyz/rpc")
+        self.assertEqual(DEFAULT_RPC_URL, "https://rpc.holosol.xyz")
+        self.assertEqual(HOLOSOL_RPC_URL, "https://rpc.holosol.xyz")
         self.assertEqual(STACC_GOLDMINE_URL, "https://staccgoldmine.fun")
         self.assertEqual(SUREBETS_URL, "https://surebets.fun")
         self.assertEqual(HOLOSOL_COMBOS_URL, "https://holosol-combos.jarettrsdunn.workers.dev/api/x402/combos")
@@ -138,7 +138,7 @@ class TestKashLongtailV020(unittest.TestCase):
             parsed = json.loads(buf.getvalue())
             self.assertEqual(parsed["live_kash_sbpfv3_vault_count"], 9)
             self.assertEqual(parsed["lean_proofs"]["count"], 459)
-            self.assertEqual(parsed["default_rpc_url"], "https://holosol.xyz/rpc")
+            self.assertEqual(parsed["default_rpc_url"], "https://rpc.holosol.xyz")
 
             for argv in (
                 ["goldmine", "--feed", "games", "--url", base, "--json"],
@@ -157,6 +157,66 @@ class TestKashLongtailV020(unittest.TestCase):
         ep = get_live_endpoints()
         self.assertEqual(ep["live_kash_sbpfv3_vault_count"], 9)
         self.assertEqual(ep["modular_sbpfv3_program_count"], 6)
+
+    def test_holosol_rpc_env_and_trial_key_bootstrap(self) -> None:
+        import os
+        from unittest import mock
+        from kash_longtail import (
+            AICHAT_API_BASE,
+            HOLOSOL_EVM_RPC_TEMPLATE,
+            HOLOSOL_TRIAL_KEY_URL,
+            claim_holosol_trial_key,
+            get_holosol_evm_rpc_url,
+            resolve_solana_rpc_url,
+        )
+        from kash_longtail import mainnet as mainnet_mod
+
+        mainnet_mod._reset_trial_cache()
+        self.assertEqual(HOLOSOL_TRIAL_KEY_URL, "https://holosol.xyz/api/trial-key")
+        self.assertEqual(HOLOSOL_EVM_RPC_TEMPLATE, "https://holosol.xyz/evm/{chain}")
+        self.assertEqual(AICHAT_API_BASE, "https://aichat.fyi/v1")
+
+        with mock.patch.dict(os.environ, {}, clear=False):
+            os.environ.pop("SOLANA_RPC_URL", None)
+            os.environ.pop("HOLOSOL_API_KEY", None)
+            self.assertEqual(resolve_solana_rpc_url(), "https://rpc.holosol.xyz")
+            self.assertEqual(get_holosol_evm_rpc_url("base"), "https://holosol.xyz/evm/base")
+
+        with mock.patch.dict(os.environ, {"HOLOSOL_API_KEY": "hs_kash_test_1"}, clear=False):
+            os.environ.pop("SOLANA_RPC_URL", None)
+            self.assertEqual(resolve_solana_rpc_url(), "https://holosol.xyz/s/hs_kash_test_1")
+            self.assertEqual(get_holosol_evm_rpc_url("base"), "https://holosol.xyz/s/hs_kash_test_1/evm/base")
+
+        with mock.patch.dict(os.environ, {"SOLANA_RPC_URL": "https://custom.solana.example"}, clear=False):
+            self.assertEqual(resolve_solana_rpc_url(), "https://custom.solana.example")
+
+        # Mock POST /api/trial-key
+        class _TrialHandler(BaseHTTPRequestHandler):
+            def log_message(self, fmt: str, *args: object) -> None:
+                return
+
+            def do_POST(self) -> None:
+                if self.path == "/api/trial-key":
+                    raw = json.dumps({"ok": True, "trialKey": "hs_trial_kash", "sessionUrl": "https://holosol.xyz/s/hs_trial_kash"}).encode()
+                    self.send_response(200)
+                    self.send_header("Content-Type", "application/json")
+                    self.send_header("Content-Length", str(len(raw)))
+                    self.end_headers()
+                    self.wfile.write(raw)
+                    return
+                self.send_response(404)
+                self.end_headers()
+
+        srv = ThreadingHTTPServer(("127.0.0.1", 0), _TrialHandler)
+        t = threading.Thread(target=srv.serve_forever, daemon=True)
+        t.start()
+        try:
+            mainnet_mod._reset_trial_cache()
+            url = claim_holosol_trial_key(trial_url=f"http://127.0.0.1:{srv.server_address[1]}/api/trial-key")
+            self.assertEqual(url, "https://holosol.xyz/s/hs_trial_kash")
+        finally:
+            srv.shutdown()
+            srv.server_close()
 
     def test_readme_and_pyproject_hygiene(self) -> None:
         root = Path(__file__).resolve().parent.parent

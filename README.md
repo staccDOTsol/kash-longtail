@@ -1,6 +1,6 @@
-# kash-longtail (v0.2.0)
+# kash-longtail (v0.2.1)
 
-Zero-dependency (`dependencies = []`), 0-wei bit-exact Python library and read-only CLI (`kash-longtail-py`) for the Kash Pythagorean L2 AMM (`Jr8Bd8efPfNYHW65vZrVzeLbYkzy1oo3QB3i8cYdDcy`), **459 zero-cheat Lean 4 proofs** independently verified via `nanoda` and `con-ron`, **9 live `kash_*` sBPFv3 vaults** across **6 executable modular sBPFv3 programs**, `https://holosol.xyz/rpc` default RPC, live helpers for `staccgoldmine.fun`, `surebets.fun`, Holosol x402 Combos, and Holosol Pulse, pure-stdlib SSE/WSS streaming, and SIMD-0385 `0x81` `TransactionV1` 4KB unsigned packing.
+Zero-dependency (`dependencies = []`), 0-wei bit-exact Python library and read-only CLI (`kash-longtail-py`) for the Kash Pythagorean L2 AMM (`Jr8Bd8efPfNYHW65vZrVzeLbYkzy1oo3QB3i8cYdDcy`), **459 zero-cheat Lean 4 proofs** independently verified via `nanoda` and `con-ron`, **9 live `kash_*` sBPFv3 vaults** across **6 executable modular sBPFv3 programs**, `https://rpc.holosol.xyz` default Solana RPC (`HOLOSOL_API_KEY` `/s/<key>` + automatic 1-call `POST https://holosol.xyz/api/trial-key` starter key + graceful fallback), live helpers for `staccgoldmine.fun`, `surebets.fun`, Holosol x402 Combos, and Holosol Pulse, pure-stdlib SSE/WSS streaming, and SIMD-0385 `0x81` `TransactionV1` 4KB unsigned packing.
 
 ## Live Headliner Endpoints
 
@@ -8,7 +8,7 @@ Zero-dependency (`dependencies = []`), 0-wei bit-exact Python library and read-o
 - **SureBets (verifiable positive-EV surebets & `blender_binary` pm-AMM)**: [https://surebets.fun](https://surebets.fun)
 - **Holosol x402 Combos**: [https://holosol.xyz/combos](https://holosol.xyz/combos) (JSON API: [https://holosol.xyz/api/x402/combos](https://holosol.xyz/api/x402/combos) and [https://holosol-combos.jarettrsdunn.workers.dev/api/x402/combos](https://holosol-combos.jarettrsdunn.workers.dev/api/x402/combos))
 - **Holosol Live Ecosystem Pulse**: [https://holosol.xyz/pulse](https://holosol.xyz/pulse)
-- **Default Solana SuperRPC (`DEFAULT_RPC_URL`)**: [https://holosol.xyz/rpc](https://holosol.xyz/rpc) (5 free read calls/10m with `X-Holosol-Trial: 1`, zero-SDK universal plain URLs via `https://holosol.xyz/x402/claim`)
+- **Default Solana SuperRPC (`DEFAULT_RPC_URL`)**: [https://rpc.holosol.xyz](https://rpc.holosol.xyz) (supports `HOLOSOL_API_KEY` via `https://holosol.xyz/s/<key>`, automatic 1-call `POST https://holosol.xyz/api/trial-key` 50-call starter key on `402`, and graceful fallback to `https://api.mainnet-beta.solana.com`; EVM chains at `https://holosol.xyz/evm/<chain>`, AI inference at `https://aichat.fyi/v1`)
 
 ## What Is New in v0.2.0
 
@@ -31,7 +31,7 @@ Zero-dependency (`dependencies = []`), 0-wei bit-exact Python library and read-o
   7. `kash_longtail_ins_1153` (`DisputeInsurancePool`): `8pBifND4QsBmcdejJcZbCcsyAjX5Vqb7LsmXv9xj31oJ`
   8. `kash_longtail_cancel_opt_1153` (`CancelOptVault`): `5RtsjvEnXoot3gsnx9RpKZJG5JpUP6SzU1JZDYVg6goY`
   9. `kash_longtail_basket_1153` (`BasketVault`): `71yV5SLwn9bAcnH143Mmy4CJF3zY5qBSHVn5xTbokU4w`
-- **Default RPC Upgrade (`https://holosol.xyz/rpc`)**: `DEFAULT_RPC_URL` now points to `https://holosol.xyz/rpc` with opt-in `X-Holosol-Trial: 1` header support and `https://solana-rpc.publicnode.com` fallback.
+- **Default RPC Upgrade (`https://rpc.holosol.xyz`)**: `DEFAULT_RPC_URL` now points to `https://rpc.holosol.xyz` with `SOLANA_RPC_URL` override, `HOLOSOL_API_KEY` (`/s/<key>`) session routing, automatic 1-call `POST https://holosol.xyz/api/trial-key` starter key bootstrap on HTTP `402`, and graceful fallback to `https://api.mainnet-beta.solana.com`.
 - **Zero-Dependency Live Helpers (`kash_longtail.live`)**: `fetch_goldmine_games`, `fetch_goldmine_hot`, `fetch_goldmine_beacon`, `fetch_goldmine_mesh`, `fetch_surebets_games`, `fetch_surebets_live`, `fetch_surebets_activity`, `fetch_holosol_combos`, `fetch_holosol_pulse`, `fetch_holosol_pulse_loop`, and `get_live_endpoints`.
 
 ## Install
@@ -54,7 +54,7 @@ from kash_longtail import (
     fetch_holosol_pulse,
 )
 
-assert DEFAULT_RPC_URL == "https://holosol.xyz/rpc"
+assert DEFAULT_RPC_URL == "https://rpc.holosol.xyz"
 assert LEAN_THEOREM_COUNT == 459
 assert LEAN_PROOF_VERIFIERS == ("nanoda", "con-ron")
 assert len(LIVE_KASH_SBPFV3_VAULTS) == 9

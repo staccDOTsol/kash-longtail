@@ -10,7 +10,9 @@ import base64
 from dataclasses import dataclass
 import hashlib
 import json
+import os
 import struct
+import threading
 import time
 from typing import Dict, List, Optional, Sequence, Tuple
 import urllib.error
@@ -33,7 +35,11 @@ from .txv1 import b58decode, b58encode
 KASH_MAINNET_PROGRAM_ID = "Jr8Bd8efPfNYHW65vZrVzeLbYkzy1oo3QB3i8cYdDcy"
 KASH_MAINNET_CONFIG = "BafXkWXNvhbW1fbtAgXfYVL1JUQG8QaxEoEq9aEV9x6Y"
 KASH_MAINNET_COUNTER = "AHPXrKoKTULRJZoCHnRf1ApUXDddT1bmMnRKn4bH4AuN"
-HOLOSOL_RPC_URL = "https://holosol.xyz/rpc"
+HOLOSOL_BASE_URL = "https://holosol.xyz"
+HOLOSOL_RPC_URL = "https://rpc.holosol.xyz"
+HOLOSOL_TRIAL_KEY_URL = "https://holosol.xyz/api/trial-key"
+HOLOSOL_EVM_RPC_TEMPLATE = "https://holosol.xyz/evm/{chain}"
+AICHAT_API_BASE = "https://aichat.fyi/v1"
 DEFAULT_RPC_URL = HOLOSOL_RPC_URL
 
 MARKET_DISC = bytes([219, 190, 213, 55, 0, 227, 198, 154])
@@ -241,9 +247,99 @@ def decode_kash_market(address: str, data: bytes, now_unix: Optional[int] = None
 
 
 FALLBACK_RPC_URLS = (
-    "https://solana-rpc.publicnode.com",
     "https://api.mainnet-beta.solana.com",
+    "https://solana-rpc.publicnode.com",
 )
+
+_TRIAL_LOCK = threading.Lock()
+_CACHED_TRIAL_SESSION_URL: Optional[str] = None
+_CACHED_TRIAL_TS: float = 0.0
+_TRIAL_CACHE_TTL_S: float = 1800.0
+
+
+def _reset_trial_cache() -> None:
+    global _CACHED_TRIAL_SESSION_URL, _CACHED_TRIAL_TS
+    with _TRIAL_LOCK:
+        _CACHED_TRIAL_SESSION_URL = None
+        _CACHED_TRIAL_TS = 0.0
+
+
+def get_holosol_api_key(explicit: Optional[str] = None) -> Optional[str]:
+    raw = explicit if explicit is not None else os.environ.get("HOLOSOL_API_KEY")
+    if not raw:
+        return None
+    s = str(raw).strip()
+    if s.lower().startswith("bearer "):
+        s = s[7:].strip()
+    return s or None
+
+
+def get_holosol_evm_rpc_url(chain: str = "base", api_key: Optional[str] = None) -> str:
+    slug = (chain or "base").strip().lower()
+    key = get_holosol_api_key(api_key)
+    if key:
+        return f"{HOLOSOL_BASE_URL}/s/{key}/evm/{slug}"
+    return f"{HOLOSOL_BASE_URL}/evm/{slug}"
+
+
+def claim_holosol_trial_key(
+    trial_url: str = HOLOSOL_TRIAL_KEY_URL,
+    timeout: float = 8.0,
+    force_refresh: bool = False,
+) -> Optional[str]:
+    """Claim a 1-call free Holosol starter session URL via POST /api/trial-key (in-process cached)."""
+    global _CACHED_TRIAL_SESSION_URL, _CACHED_TRIAL_TS
+    now = time.monotonic()
+    with _TRIAL_LOCK:
+        if not force_refresh and _CACHED_TRIAL_SESSION_URL and (now - _CACHED_TRIAL_TS) < _TRIAL_CACHE_TTL_S:
+            return _CACHED_TRIAL_SESSION_URL
+    req = urllib.request.Request(
+        trial_url,
+        data=b"{}",
+        headers={
+            "Content-Type": "application/json",
+            "Accept": "application/json",
+            "User-Agent": "kash-longtail-py/0.2.1",
+        },
+        method="POST",
+    )
+    try:
+        with urllib.request.urlopen(req, timeout=timeout) as resp:
+            if resp.status != 200:
+                return None
+            payload = json.loads(resp.read().decode("utf-8"))
+    except Exception:
+        return None
+    if not isinstance(payload, dict):
+        return None
+    session_url = str(payload.get("sessionUrl") or "").strip()
+    trial_key = str(payload.get("trialKey") or "").strip()
+    if not session_url and trial_key:
+        session_url = f"{HOLOSOL_BASE_URL}/s/{trial_key}"
+    if not session_url:
+        return None
+    with _TRIAL_LOCK:
+        _CACHED_TRIAL_SESSION_URL = session_url
+        _CACHED_TRIAL_TS = time.monotonic()
+    return session_url
+
+
+def resolve_solana_rpc_url(
+    rpc_url: Optional[str] = None,
+    api_key: Optional[str] = None,
+) -> str:
+    """Resolve effective Solana RPC URL: explicit non-default > SOLANA_RPC_URL > HOLOSOL_API_KEY > https://rpc.holosol.xyz."""
+    norm = (rpc_url or "").strip().rstrip("/")
+    is_default = (not norm) or norm in (HOLOSOL_RPC_URL, f"{HOLOSOL_BASE_URL}/rpc")
+    if not is_default:
+        return str(rpc_url).strip()
+    env_rpc = (os.environ.get("SOLANA_RPC_URL") or "").strip()
+    if env_rpc:
+        return env_rpc
+    key = get_holosol_api_key(api_key)
+    if key:
+        return f"{HOLOSOL_BASE_URL}/s/{key}"
+    return HOLOSOL_RPC_URL
 
 
 def _rpc_post_single(rpc_url: str, method: str, params: list, retries: int = 3) -> object:
@@ -253,9 +349,9 @@ def _rpc_post_single(rpc_url: str, method: str, params: list, retries: int = 3) 
         try:
             headers = {
                 "Content-Type": "application/json",
-                "User-Agent": "kash-longtail-py/0.2.0",
+                "User-Agent": "kash-longtail-py/0.2.1",
             }
-            if rpc_url.rstrip("/") == HOLOSOL_RPC_URL:
+            if rpc_url.rstrip("/") in (HOLOSOL_RPC_URL, f"{HOLOSOL_BASE_URL}/rpc"):
                 headers["X-Holosol-Trial"] = "1"
             req = urllib.request.Request(
                 rpc_url,
@@ -278,17 +374,39 @@ def _rpc_post_single(rpc_url: str, method: str, params: list, retries: int = 3) 
     raise RuntimeError(f"RPC {method} failed against {rpc_url}: {last_err}")
 
 
-def _rpc_post(rpc_url: str, method: str, params: list, retries: int = 3) -> object:
-    candidates = [rpc_url]
-    if rpc_url.rstrip("/") == HOLOSOL_RPC_URL:
-        candidates.extend(FALLBACK_RPC_URLS)
+def _rpc_post(
+    rpc_url: str,
+    method: str,
+    params: list,
+    retries: int = 3,
+    *,
+    trial_url: str = HOLOSOL_TRIAL_KEY_URL,
+) -> object:
+    effective = resolve_solana_rpc_url(rpc_url)
+    is_holosol_default = effective.rstrip("/") in (HOLOSOL_RPC_URL, f"{HOLOSOL_BASE_URL}/rpc")
+    try:
+        return _rpc_post_single(effective, method, params, retries=1 if is_holosol_default else retries)
+    except urllib.error.HTTPError as exc:
+        if exc.code != 402 or not is_holosol_default:
+            if not is_holosol_default:
+                raise RuntimeError(f"RPC {method} failed against {effective}: {exc}") from exc
+        else:
+            trial_session = claim_holosol_trial_key(trial_url=trial_url, timeout=8.0)
+            if trial_session:
+                try:
+                    return _rpc_post_single(trial_session, method, params, retries=1)
+                except Exception:
+                    pass
+    except Exception:
+        if not is_holosol_default:
+            raise
     last_err: Optional[Exception] = None
-    for url in candidates:
+    for fb_url in FALLBACK_RPC_URLS:
         try:
-            return _rpc_post_single(url, method, params, retries=1 if url == HOLOSOL_RPC_URL else retries)
+            return _rpc_post_single(fb_url, method, params, retries=retries)
         except Exception as exc:
             last_err = exc
-    raise RuntimeError(f"RPC {method} failed against {rpc_url}: {last_err}")
+    raise RuntimeError(f"RPC {method} failed against {effective}: {last_err}")
 
 
 def fetch_market_mainnet(market_ref: str | int, rpc_url: str = DEFAULT_RPC_URL) -> DecodedKashMarket:

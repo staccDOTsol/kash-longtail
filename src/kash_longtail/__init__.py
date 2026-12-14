@@ -121,18 +121,25 @@ from .live import (
     get_live_endpoints,
 )
 from .mainnet import (
+    AICHAT_API_BASE,
     DEFAULT_RPC_URL,
+    HOLOSOL_EVM_RPC_TEMPLATE,
     HOLOSOL_RPC_URL,
+    HOLOSOL_TRIAL_KEY_URL,
     KASH_MAINNET_CONFIG,
     KASH_MAINNET_COUNTER,
     KASH_MAINNET_PROGRAM_ID,
     DecodedKashMarket,
+    claim_holosol_trial_key,
     decode_kash_market,
     derive_market_pda,
     fetch_creator_markets_mainnet,
     fetch_market_mainnet,
     find_program_address,
+    get_holosol_api_key,
+    get_holosol_evm_rpc_url,
     rescue_scan_mainnet,
+    resolve_solana_rpc_url,
     scan_markets_mainnet,
 )
 from .mesh import (
@@ -313,7 +320,7 @@ from .watch import (
     watch_stream,
 )
 
-__version__ = "0.2.0"
+__version__ = "0.2.1"
 
 __all__ = [
     "__version__",
@@ -589,6 +596,13 @@ __all__ = [
     "watch_stream",
     "format_watch_event",
     "HOLOSOL_RPC_URL",
+    "HOLOSOL_TRIAL_KEY_URL",
+    "HOLOSOL_EVM_RPC_TEMPLATE",
+    "AICHAT_API_BASE",
+    "get_holosol_api_key",
+    "get_holosol_evm_rpc_url",
+    "claim_holosol_trial_key",
+    "resolve_solana_rpc_url",
     "SUREBETS_URL",
     "HOLOSOL_COMBOS_URL",
     "HOLOSOL_PULSE_URL",

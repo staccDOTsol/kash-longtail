@@ -23,7 +23,12 @@ import struct
 from typing import Any, Callable, Dict, List, Mapping, Optional, Sequence, Tuple
 from urllib import request as urllib_request
 
-from .mainnet import DEFAULT_RPC_URL, KASH_MAINNET_PROGRAM_ID
+from .mainnet import (
+    DEFAULT_RPC_URL,
+    KASH_MAINNET_PROGRAM_ID,
+    claim_holosol_trial_key,
+    resolve_solana_rpc_url,
+)
 from .txv1 import (
     DEFAULT_BLOCKHASH,
     KASH_PROTOCOL_DEFAULT_PROGRAM_ID,
@@ -595,7 +600,14 @@ def discover_deployed_capabilities(
     Automatically falls back from public api.mainnet-beta.solana.com to publicnode on HTTP 429.
     """
     post_fn = rpc_post if rpc_post is not None else _default_rpc_post
-    try_urls = [DEFAULT_RPC_URL, FALLBACK_RPC_URL] if (rpc_url == DEFAULT_RPC_URL and rpc_post is None) else [rpc_url]
+    effective = resolve_solana_rpc_url(rpc_url) if rpc_post is None else rpc_url
+    try_urls = [effective]
+    if rpc_url == DEFAULT_RPC_URL and rpc_post is None:
+        if effective == DEFAULT_RPC_URL:
+            trial_session = claim_holosol_trial_key(timeout=5.0)
+            if trial_session:
+                try_urls.append(trial_session)
+        try_urls.extend(["https://api.mainnet-beta.solana.com", FALLBACK_RPC_URL])
     last_err: Optional[Exception] = None
     for url in try_urls:
         try:

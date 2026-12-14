@@ -32,7 +32,7 @@ class TestCli(unittest.TestCase):
         self.assertGreater(reb["structural_edge_bps"], 175.0)
 
         v1 = self._run_json(["pack-v1", "--preset", "basket-12", "--tx-version", "v1", "--json"])
-        self.assertEqual(__version__, "0.2.0")
+        self.assertEqual(__version__, "0.2.1")
         self.assertTrue(v1["fits_v1_limit"])
         self.assertFalse(v1["fits_v0_limit"])
         self.assertEqual(v1["v1_wire_bytes"], 1650)

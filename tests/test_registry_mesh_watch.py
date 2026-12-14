@@ -543,7 +543,7 @@ class TestCli014(unittest.TestCase):
         return json.loads(buf.getvalue())
 
     def test_new_014_cli_commands_and_all_tx_actions(self) -> None:
-        self.assertEqual(__version__, "0.2.0")
+        self.assertEqual(__version__, "0.2.1")
 
         reg = self._run_json(["registry", "--verify-pdas", "--json"])
         self.assertEqual(reg["monolith"]["program_id"], KASH_PROTOCOL_DEFAULT_PROGRAM_ID)
@@ -573,7 +573,7 @@ class TestCli014(unittest.TestCase):
         root = Path(__file__).resolve().parents[1]
         pyproject = (root / "pyproject.toml").read_text(encoding="utf-8")
         self.assertIn("dependencies = []", pyproject)
-        self.assertIn('version = "0.2.0"', pyproject)
+        self.assertIn('version = "0.2.1"', pyproject)
 
         import re
 
