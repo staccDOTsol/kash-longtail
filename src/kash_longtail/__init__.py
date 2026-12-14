@@ -320,7 +320,7 @@ from .watch import (
     watch_stream,
 )
 
-__version__ = "0.3.0"
+__version__ = "0.1.5"
 
 __all__ = [
     "__version__",

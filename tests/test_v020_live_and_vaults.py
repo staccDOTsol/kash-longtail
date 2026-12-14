@@ -76,7 +76,7 @@ class _MockLiveHandler(BaseHTTPRequestHandler):
 
 class TestKashLongtailV020(unittest.TestCase):
     def test_version_lean_proofs_and_default_rpc(self) -> None:
-        self.assertEqual(__version__, "0.3.0")
+        self.assertEqual(__version__, "0.1.5")
         self.assertEqual(LEAN_THEOREM_COUNT, 459)
         self.assertEqual(LEAN_ZERO_CHEAT_PROOF_COUNT, 459)
         self.assertEqual(LEAN_PROOF_VERIFIERS, ("nanoda", "con-ron"))
@@ -240,6 +240,53 @@ class TestKashLongtailV020(unittest.TestCase):
         with mock.patch.object(urllib.request, "urlopen", side_effect=AssertionError("network call on import")):
             importlib.reload(mainnet_mod)
             self.assertEqual(mainnet_mod.resolve_solana_rpc_url(), "https://rpc.holosol.xyz")
+
+    def test_sticky_public_fallback_zero_repeat_402s(self) -> None:
+        import urllib.error
+        from unittest import mock
+
+        from kash_longtail import mainnet as mainnet_mod
+
+        mainnet_mod._reset_trial_cache()
+        hits: list[str] = []
+
+        def fake_single(url: str, method: str, params: list, retries: int = 3) -> object:
+            hits.append(url)
+            if url == mainnet_mod.HOLOSOL_RPC_URL:
+                raise urllib.error.HTTPError(url, 402, "Payment Required", {}, None)
+            if url == "https://holosol.xyz/s/hs_trial_kash":
+                if getattr(fake_single, "exhausted", False):
+                    raise urllib.error.HTTPError(url, 402, "Payment Required", {}, None)
+                return 600001
+            return 600002
+
+        with (
+            mock.patch.object(mainnet_mod, "_rpc_post_single", side_effect=fake_single),
+            mock.patch.object(mainnet_mod, "claim_holosol_trial_key", return_value="https://holosol.xyz/s/hs_trial_kash") as claim_mock,
+        ):
+            # Call 1 hits rpc.holosol.xyz -> 402 -> claims trial -> retries session URL
+            self.assertEqual(mainnet_mod._rpc_post(DEFAULT_RPC_URL, "getSlot", []), 600001)
+            # Simulate cached trial stored by claim_holosol_trial_key
+            mainnet_mod._CACHED_TRIAL_SESSION_URL = "https://holosol.xyz/s/hs_trial_kash"
+            mainnet_mod._CACHED_TRIAL_TS = __import__("time").monotonic()
+            # Call 2 goes directly to trial session URL (0 hits to rpc.holosol.xyz)
+            hits.clear()
+            self.assertEqual(mainnet_mod._rpc_post(DEFAULT_RPC_URL, "getSlot", []), 600001)
+            self.assertEqual(hits, ["https://holosol.xyz/s/hs_trial_kash"])
+
+            # Trial exhausted -> trips sticky fallback latch -> public RPC
+            fake_single.exhausted = True  # type: ignore[attr-defined]
+            hits.clear()
+            self.assertEqual(mainnet_mod._rpc_post(DEFAULT_RPC_URL, "getSlot", []), 600002)
+            self.assertTrue(mainnet_mod.is_sticky_public_fallback_active())
+
+            # Call 2 & Call 3 go directly to public RPC with 0 fetches to rpc.holosol.xyz or trial claim
+            hits.clear()
+            before_claims = claim_mock.call_count
+            self.assertEqual(mainnet_mod._rpc_post(DEFAULT_RPC_URL, "getSlot", []), 600002)
+            self.assertEqual(mainnet_mod._rpc_post(DEFAULT_RPC_URL, "getSlot", []), 600002)
+            self.assertEqual(hits, ["https://api.mainnet-beta.solana.com", "https://api.mainnet-beta.solana.com"])
+            self.assertEqual(claim_mock.call_count, before_claims)
 
 
 if __name__ == "__main__":

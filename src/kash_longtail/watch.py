@@ -162,7 +162,7 @@ class MinimalWebSocketClient:
             f"Connection: Upgrade\r\n"
             f"Sec-WebSocket-Key: {ws_key}\r\n"
             f"Sec-WebSocket-Version: 13\r\n"
-            f"User-Agent: kash-longtail-py/0.3.0\r\n"
+            f"User-Agent: kash-longtail-py/0.1.5\r\n"
             f"\r\n"
         ).encode("ascii")
         sock.sendall(req)
@@ -348,7 +348,7 @@ def stream_sse(
         headers={
             "Accept": "text/event-stream",
             "Cache-Control": "no-cache",
-            "User-Agent": "kash-longtail-py/0.3.0",
+            "User-Agent": "kash-longtail-py/0.1.5",
         },
         method="GET",
     )

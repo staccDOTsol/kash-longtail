@@ -255,13 +255,37 @@ _TRIAL_LOCK = threading.Lock()
 _CACHED_TRIAL_SESSION_URL: Optional[str] = None
 _CACHED_TRIAL_TS: float = 0.0
 _TRIAL_CACHE_TTL_S: float = 1800.0
+_STICKY_FALLBACK_UNTIL: float = 0.0
+_STICKY_FALLBACK_TTL_S: float = 900.0
 
 
 def _reset_trial_cache() -> None:
-    global _CACHED_TRIAL_SESSION_URL, _CACHED_TRIAL_TS
+    global _CACHED_TRIAL_SESSION_URL, _CACHED_TRIAL_TS, _STICKY_FALLBACK_UNTIL
     with _TRIAL_LOCK:
         _CACHED_TRIAL_SESSION_URL = None
         _CACHED_TRIAL_TS = 0.0
+        _STICKY_FALLBACK_UNTIL = 0.0
+
+
+def is_sticky_public_fallback_active() -> bool:
+    with _TRIAL_LOCK:
+        return time.monotonic() < _STICKY_FALLBACK_UNTIL
+
+
+def _trip_sticky_fallback() -> None:
+    global _CACHED_TRIAL_SESSION_URL, _CACHED_TRIAL_TS, _STICKY_FALLBACK_UNTIL
+    with _TRIAL_LOCK:
+        _CACHED_TRIAL_SESSION_URL = None
+        _CACHED_TRIAL_TS = 0.0
+        _STICKY_FALLBACK_UNTIL = time.monotonic() + _STICKY_FALLBACK_TTL_S
+
+
+def _get_cached_trial_session_url() -> Optional[str]:
+    now = time.monotonic()
+    with _TRIAL_LOCK:
+        if _CACHED_TRIAL_SESSION_URL and (now - _CACHED_TRIAL_TS) < _TRIAL_CACHE_TTL_S:
+            return _CACHED_TRIAL_SESSION_URL
+    return None
 
 
 def get_holosol_api_key(explicit: Optional[str] = None) -> Optional[str]:
@@ -299,7 +323,7 @@ def claim_holosol_trial_key(
         headers={
             "Content-Type": "application/json",
             "Accept": "application/json",
-            "User-Agent": "kash-longtail-py/0.3.0",
+            "User-Agent": "kash-longtail-py/0.1.5",
         },
         method="POST",
     )
@@ -349,10 +373,8 @@ def _rpc_post_single(rpc_url: str, method: str, params: list, retries: int = 3) 
         try:
             headers = {
                 "Content-Type": "application/json",
-                "User-Agent": "kash-longtail-py/0.3.0",
+                "User-Agent": "kash-longtail-py/0.1.5",
             }
-            if rpc_url.rstrip("/") in (HOLOSOL_RPC_URL, f"{HOLOSOL_BASE_URL}/rpc"):
-                headers["X-Holosol-Trial"] = "1"
             req = urllib.request.Request(
                 rpc_url,
                 data=body,
@@ -384,6 +406,27 @@ def _rpc_post(
 ) -> object:
     effective = resolve_solana_rpc_url(rpc_url)
     is_holosol_default = effective.rstrip("/") in (HOLOSOL_RPC_URL, f"{HOLOSOL_BASE_URL}/rpc")
+
+    def _call_fallbacks() -> object:
+        last_err: Optional[Exception] = None
+        for fb_url in FALLBACK_RPC_URLS:
+            try:
+                return _rpc_post_single(fb_url, method, params, retries=retries)
+            except Exception as exc:
+                last_err = exc
+        raise RuntimeError(f"RPC {method} failed against {effective}: {last_err}")
+
+    if is_holosol_default:
+        if is_sticky_public_fallback_active():
+            return _call_fallbacks()
+        cached_trial = _get_cached_trial_session_url()
+        if cached_trial:
+            try:
+                return _rpc_post_single(cached_trial, method, params, retries=1)
+            except Exception:
+                _trip_sticky_fallback()
+                return _call_fallbacks()
+
     try:
         return _rpc_post_single(effective, method, params, retries=1 if is_holosol_default else retries)
     except urllib.error.HTTPError as exc:
@@ -397,16 +440,12 @@ def _rpc_post(
                     return _rpc_post_single(trial_session, method, params, retries=1)
                 except Exception:
                     pass
+            _trip_sticky_fallback()
     except Exception:
         if not is_holosol_default:
             raise
-    last_err: Optional[Exception] = None
-    for fb_url in FALLBACK_RPC_URLS:
-        try:
-            return _rpc_post_single(fb_url, method, params, retries=retries)
-        except Exception as exc:
-            last_err = exc
-    raise RuntimeError(f"RPC {method} failed against {effective}: {last_err}")
+        _trip_sticky_fallback()
+    return _call_fallbacks()
 
 
 def fetch_market_mainnet(market_ref: str | int, rpc_url: str = DEFAULT_RPC_URL) -> DecodedKashMarket:
