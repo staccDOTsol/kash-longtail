@@ -299,7 +299,7 @@ def claim_holosol_trial_key(
         headers={
             "Content-Type": "application/json",
             "Accept": "application/json",
-            "User-Agent": "kash-longtail-py/0.2.1",
+            "User-Agent": "kash-longtail-py/0.3.0",
         },
         method="POST",
     )
@@ -349,7 +349,7 @@ def _rpc_post_single(rpc_url: str, method: str, params: list, retries: int = 3) 
         try:
             headers = {
                 "Content-Type": "application/json",
-                "User-Agent": "kash-longtail-py/0.2.1",
+                "User-Agent": "kash-longtail-py/0.3.0",
             }
             if rpc_url.rstrip("/") in (HOLOSOL_RPC_URL, f"{HOLOSOL_BASE_URL}/rpc"):
                 headers["X-Holosol-Trial"] = "1"

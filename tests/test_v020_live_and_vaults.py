@@ -76,7 +76,7 @@ class _MockLiveHandler(BaseHTTPRequestHandler):
 
 class TestKashLongtailV020(unittest.TestCase):
     def test_version_lean_proofs_and_default_rpc(self) -> None:
-        self.assertEqual(__version__, "0.2.1")
+        self.assertEqual(__version__, "0.3.0")
         self.assertEqual(LEAN_THEOREM_COUNT, 459)
         self.assertEqual(LEAN_ZERO_CHEAT_PROOF_COUNT, 459)
         self.assertEqual(LEAN_PROOF_VERIFIERS, ("nanoda", "con-ron"))
@@ -220,7 +220,7 @@ class TestKashLongtailV020(unittest.TestCase):
 
     def test_readme_and_pyproject_hygiene(self) -> None:
         root = Path(__file__).resolve().parent.parent
-        for fn in ("README.md", "pyproject.toml"):
+        for fn in ("README.md", "CHANGELOG.md", "pyproject.toml"):
             txt = (root / fn).read_text(encoding="utf-8")
             self.assertNotIn("\u2014", txt, f"em dash in {fn}")
             self.assertNotIn("\u2013", txt, f"en dash in {fn}")
@@ -229,6 +229,17 @@ class TestKashLongtailV020(unittest.TestCase):
             ips = re.findall(r"\b(?:\d{1,3}\.){3}\d{1,3}\b", txt)
             public_ips = [ip for ip in ips if not ip.startswith(("127.", "0."))]
             self.assertEqual(public_ips, [], f"public IP in {fn}: {public_ips}")
+
+    def test_import_and_resolve_make_zero_network_calls(self) -> None:
+        import importlib
+        import urllib.request
+        from unittest import mock
+
+        from kash_longtail import mainnet as mainnet_mod
+
+        with mock.patch.object(urllib.request, "urlopen", side_effect=AssertionError("network call on import")):
+            importlib.reload(mainnet_mod)
+            self.assertEqual(mainnet_mod.resolve_solana_rpc_url(), "https://rpc.holosol.xyz")
 
 
 if __name__ == "__main__":

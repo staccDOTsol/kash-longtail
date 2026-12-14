@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "kash-longtail"
-version = "0.2.1"
+version = "0.3.0"
 description = "Zero-dependency, Lean 4 (459 zero-cheat proofs verified via nanoda/con-ron) 0-wei Python Kash Pythagorean L2 engine, 9 live kash_* sBPFv3 vaults, rpc.holosol.xyz default RPC with HOLOSOL_API_KEY and auto starter trial-key support, and live helpers."
 readme = "README.md"
 license = "MIT"
@@ -64,6 +64,7 @@ include = [
   "/src/kash_longtail",
   "/tests",
   "/README.md",
+  "/CHANGELOG.md",
   "/LICENSE",
   "/pyproject.toml",
 ]

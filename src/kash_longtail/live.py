@@ -29,7 +29,7 @@ from .txv1 import (
     SUREBETS_URL,
 )
 
-USER_AGENT = "kash-longtail-py/0.2.1"
+USER_AGENT = "kash-longtail-py/0.3.0"
 
 
 def _http_get_json(url: str, *, timeout: float = 15.0) -> Dict[str, Any]:
