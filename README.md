@@ -1,3 +1,9 @@
+<a href="https://fullstacc.fun"><img src="https://fullstacc.fun/hero.svg" alt="FullStacc Radio — Night Shift 24/7. Listen live." width="100%"></a>
+
+▶ **[Listen live — FullStacc Radio 24/7](https://fullstacc.fun)** · [Embed the player](https://fullstacc.fun/embed) · [Stream URL](https://fullstacc.fun/stream)
+
+---
+
 # kash-longtail (v0.1.5)
 
 Zero-dependency (`dependencies = []`), 0-wei bit-exact Python library and read-only CLI (`kash-longtail-py`) for the Kash Pythagorean L2 AMM (`Jr8Bd8efPfNYHW65vZrVzeLbYkzy1oo3QB3i8cYdDcy`), **459 zero-cheat Lean 4 proofs** independently verified via `nanoda` and `con-ron`, **9 live `kash_*` sBPFv3 vaults** across **6 executable modular sBPFv3 programs**, `https://rpc.holosol.xyz` default Solana RPC (`HOLOSOL_API_KEY` `/s/<key>` + automatic 1-call `POST https://holosol.xyz/api/trial-key` starter key + graceful fallback), live helpers for `staccgoldmine.fun`, `surebets.fun`, Holosol x402 Combos, and Holosol Pulse, pure-stdlib SSE/WSS streaming, and SIMD-0385 `0x81` `TransactionV1` 4KB unsigned packing.
